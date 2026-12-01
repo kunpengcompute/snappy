@@ -1,5 +1,7 @@
 # Snappy介绍
 
+简体中文|[English](./README_EN.md)
+
 本文档介绍Snappy压缩库在ARM64架构上的性能优化，提供极高的压缩和解压速度，适用于需要了解和使用Snappy的用户。
 
 ## 最新消息
