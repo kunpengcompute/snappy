@@ -192,26 +192,124 @@ bool RawUncompressToIOVec(const char* compressed, size_t compressed_length,
 
 ## C接口
 
-Snappy也提供C语言接口，用于非C++环境。
+snappy也提供C语言接口，用于非C++环境。调用前需包含头文件 `snappy-c.h`，并链接Snappy库。以下长度和容量的单位均为字节，`size_t` 是无符号整数类型。
+
+本节接口处理Snappy原始压缩块（raw格式），不负责解析Snappy framed流或文件封装。原始块的长度头最多表示 `2^32 - 1` 字节的未压缩数据；单次压缩输入及解压后的原始数据均受此限制，同时还受 `size_t` 可表示范围和实际可用内存限制。
+
+### snappy_status
+
+**类型定义**
+
+```c
+typedef enum {
+    SNAPPY_OK = 0,
+    SNAPPY_INVALID_INPUT = 1,
+    SNAPPY_BUFFER_TOO_SMALL = 2
+} snappy_status;
+```
+
+|返回码|数值|含义|
+|--|--|--|
+|SNAPPY_OK|0|调用成功，输出数据和实际输出长度有效。|
+|SNAPPY_INVALID_INPUT|1|压缩数据格式无效、被截断或无法正确解码；本节的 `snappy_uncompress` 可返回此值。|
+|SNAPPY_BUFFER_TOO_SMALL|2|调用者提供的输出容量小于接口要求的容量。|
+
+以上状态码不覆盖无效指针、伪造的缓冲区容量或内存分配失败等所有调用错误。调用者必须保证指针有效、长度未越界、输入和输出缓冲区不重叠；不能依赖传入 `NULL` 后得到 `SNAPPY_INVALID_INPUT`。输入可以包含 `\0`，长度由长度参数指定，不使用 `strlen` 推断；输出不保证以 `\0` 结尾。
 
 ### snappy_compress
+
+**函数功能**
+
+将 `input` 中的原始数据压缩为Snappy原始压缩块，写入调用者提供的 `compressed` 缓冲区。函数不会替调用者分配或扩展输出缓冲区。
+
+**函数定义**
 
 ```c
 snappy_status snappy_compress(const char* input, size_t input_length,
                               char* compressed, size_t* compressed_length);
 ```
 
+**参数说明**
+
+|参数名|类型|描述|取值范围与约束|输入/输出|
+|--|--|--|--|--|
+|input|const char*|待压缩原始数据的起始地址。|有效的非NULL指针，可读范围至少为 `input_length` 字节。允许压缩空输入，此时可传入空字符串 `""`。|输入|
+|input_length|size_t|待压缩原始数据的实际长度。|`0` 至 `2^32 - 1`，且不得超过输入缓冲区的有效范围；对应容量上界也必须能由 `size_t` 表示并可实际分配。|输入|
+|compressed|char*|用于接收压缩数据的缓冲区起始地址。|有效的非NULL可写指针，实际已分配容量不得小于传入的 `*compressed_length`；输入、输出缓冲区不得重叠。|输出|
+|compressed_length|size_t*|指向输出容量/实际输出长度的变量。调用前填写 `compressed` 的可用容量，成功后被更新为实际压缩字节数。|有效的非NULL可读写指针；成功调用要求传入的 `*compressed_length` 至少等于 `snappy_max_compressed_length(input_length)`。即使预估实际压缩结果更小，也不能降低此容量要求。|输入/输出|
+
+**返回值**
+
+返回 `snappy_status`，各取值在本函数中的含义如下。
+
+|返回码|数值|返回条件与输出状态|
+|--|--|--|
+|SNAPPY_OK|0|压缩成功。`compressed` 的前 `*compressed_length` 字节为有效压缩块，`*compressed_length` 为实际压缩长度。空输入也可成功压缩，其压缩块仍包含长度头。|
+|SNAPPY_BUFFER_TOO_SMALL|2|调用前 `*compressed_length < snappy_max_compressed_length(input_length)`。函数在压缩前返回，不写入压缩数据，`*compressed_length` 保持原值，也不会自动填写所需容量。|
+|SNAPPY_INVALID_INPUT|1|当前实现的 `snappy_compress` 不返回此值；不满足指针、输入长度等前置约束时，不能依赖该返回码处理错误。|
+
+**调用说明**
+
+先调用 `snappy_max_compressed_length(input_length)` 获得容量上界，检查内存分配是否成功，将该容量写入长度变量，再将变量地址传给本函数。成功后只读取返回的实际压缩长度，不把整个预分配容量当作有效数据长度。重复使用缓冲区时，每次调用前都要重新填写可用容量。
+
 ### snappy_uncompress
+
+**函数功能**
+
+将 `compressed` 中的Snappy原始压缩块解压到调用者提供的 `uncompressed` 缓冲区。函数不会替调用者分配或扩展输出缓冲区。
+
+**函数定义**
 
 ```c
 snappy_status snappy_uncompress(const char* compressed, size_t compressed_length,
                                 char* uncompressed, size_t* uncompressed_length);
 ```
 
+**参数说明**
+
+|参数名|类型|描述|取值范围与约束|输入/输出|
+|--|--|--|--|--|
+|compressed|const char*|待解压的压缩块起始地址。|有效的非NULL指针，可读范围至少为 `compressed_length` 字节；成功解压要求数据为完整、有效的Snappy原始压缩块。|输入|
+|compressed_length|size_t|压缩块的实际长度。|不得超过输入缓冲区的有效范围；有效压缩块至少包含长度头，长度必须大于 `0`。传入 `0` 表示没有长度头，返回 `SNAPPY_INVALID_INPUT`；压缩后的空原文也不是零字节压缩块。|输入|
+|uncompressed|char*|用于接收原始数据的缓冲区起始地址。|有效的非NULL可写指针，实际已分配容量不得小于传入的 `*uncompressed_length`；输入、输出缓冲区不得重叠。若原始长度为 `0`，仍可提供一个有效的占位缓冲区。|输出|
+|uncompressed_length|size_t*|指向输出容量/实际输出长度的变量。调用前填写 `uncompressed` 的可用容量，成功后被更新为实际解压字节数。|有效的非NULL可读写指针；成功调用要求传入的容量不小于压缩块长度头声明的原始长度。合法原始长度为 `0` 至 `2^32 - 1`，并受 `size_t` 和实际内存限制。|输入/输出|
+
+**返回值**
+
+返回 `snappy_status`，各取值在本函数中的含义如下。
+
+|返回码|数值|返回条件与输出状态|
+|--|--|--|
+|SNAPPY_OK|0|长度头和压缩内容均解码成功，解压字节数与长度头一致。`uncompressed` 的前 `*uncompressed_length` 字节为有效原始数据，`*uncompressed_length` 为实际解压长度，可以为 `0`。|
+|SNAPPY_INVALID_INPUT|1|无法解析原始长度头，或后续压缩内容无效，例如数据截断、非法COPY偏移、实际解码长度与声明长度不匹配。`*uncompressed_length` 保持调用前的值；若失败发生在实际解码阶段，输出缓冲区可能已写入部分数据，不得当作成功结果使用。|
+|SNAPPY_BUFFER_TOO_SMALL|2|长度头有效，但调用前 `*uncompressed_length` 小于头部声明的原始长度。函数在实际解码前返回，不写入解压数据；`*uncompressed_length` 保持原值，不会自动更新为所需容量。|
+
+**调用说明**
+
+先调用头文件中声明的 `snappy_uncompressed_length(compressed, compressed_length, &required_length)` 查询原始长度；只有返回 `SNAPPY_OK` 后，才检查长度是否符合应用自身的内存上限、分配输出缓冲区，并以实际可用容量初始化 `*uncompressed_length`。原始长度为 `0` 时，可使用一个有效的占位缓冲区并将容量设为 `0`。
+
+`snappy_uncompressed_length` 只解析长度头，成功不代表压缩内容一定完整有效，仍须检查 `snappy_uncompress` 的返回值。对于“头部有效、输出容量不足、压缩内容又损坏”的输入，当前实现先检查容量，因此可能先返回 `SNAPPY_BUFFER_TOO_SMALL`；提供足够容量后，才会进一步检测内容错误。
+
+Snappy原始压缩块不自带校验和。`SNAPPY_OK` 表示格式解码成功，应用若需要确认数据与期望原文一致，仍需在自己的协议或文件格式中校验。
+
 ### snappy_max_compressed_length
+
+**函数功能**
+
+计算给定原始数据长度对应的压缩输出容量上界，用于为 `snappy_compress` 预分配缓冲区；它不执行压缩，也不返回实际压缩长度。
+
+**函数定义**
 
 ```c
 size_t snappy_max_compressed_length(size_t source_length);
 ```
 
-返回给定源数据长度下，压缩后数据的最大可能长度。
+**参数说明**
+
+|参数名|类型|描述|取值范围与约束|输入/输出|
+|--|--|--|--|--|
+|source_length|size_t|计划压缩的原始数据长度。|用于上述压缩接口时为 `0` 至 `2^32 - 1`；还必须保证容量上界计算不会超出 `size_t` 可表示范围。|输入|
+
+**返回值**
+
+返回类型为 `size_t`，表示压缩输出缓冲区所需的容量上界，单位为字节；不是 `snappy_status`。当前实现按 `32 + source_length + source_length / 6` 计算，调用者必须在调用前保证该表达式不发生整数溢出。本函数不分配内存，也不提供单独的参数错误返回码。

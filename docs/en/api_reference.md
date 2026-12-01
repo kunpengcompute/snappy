@@ -192,26 +192,122 @@ bool RawUncompressToIOVec(const char* compressed, size_t compressed_length,
 
 ## C APIs
 
-Snappy also provides C APIs for non-C++ environments.
+Snappy provides C interfaces for non-C++ environments. Include `snappy-c.h` and link against the Snappy library. All lengths and capacities below are in bytes. `size_t` is an unsigned integer type.
+
+These interfaces operate on raw Snappy compressed blocks, not framed streams or file containers. A raw block stores an uncompressed length of at most `2^32 - 1` bytes. Lengths and buffer capacities must also fit in `size_t` and the available address space.
+
+### snappy_status
+
+```c
+typedef enum {
+    SNAPPY_OK = 0,
+    SNAPPY_INVALID_INPUT = 1,
+    SNAPPY_BUFFER_TOO_SMALL = 2
+} snappy_status;
+```
+
+|Status|Value|Meaning|
+|--|--|--|
+|SNAPPY_OK|0|The operation succeeded.|
+|SNAPPY_INVALID_INPUT|1|The compressed input cannot be decoded correctly. This status can be returned by `snappy_uncompress`.|
+|SNAPPY_BUFFER_TOO_SMALL|2|The supplied output capacity is smaller than the capacity required by the function.|
+
+Callers must provide valid pointers and accurate buffer lengths. Input and output buffers must not overlap. These status codes do not provide general validation of pointers, actual allocation sizes, or memory allocation failures; passing `NULL` does not guarantee `SNAPPY_INVALID_INPUT`. Data may contain `\0` bytes, so use explicit lengths rather than `strlen`. Output is not guaranteed to be null-terminated.
 
 ### snappy_compress
+
+**Function Usage**
+
+Compresses the input into a raw Snappy block in a caller-provided output buffer. The function does not allocate or resize that buffer.
+
+**Function Syntax**
 
 ```c
 snappy_status snappy_compress(const char* input, size_t input_length,
                               char* compressed, size_t* compressed_length);
 ```
 
+**Parameters**
+
+|Parameter|Type|Description|Value Range and Constraints|Input/Output|
+|--|--|--|--|--|
+|input|const char*|Start of the original data.|A valid non-null pointer with at least `input_length` readable bytes. Empty input is supported; use a valid pointer such as `""` with length `0`.|Input|
+|input_length|size_t|Actual length of the original data.|`0` to `2^32 - 1`, within the readable input buffer. The corresponding maximum compressed length must fit in `size_t` and be allocatable.|Input|
+|compressed|char*|Buffer receiving the compressed block.|A valid non-null writable pointer. The allocated capacity must be at least the supplied `*compressed_length`. Must not overlap the input buffer.|Output|
+|compressed_length|size_t*|Before the call, the available output capacity; on success, the actual compressed length.|A valid non-null pointer to a readable and writable `size_t`. Success requires an initial value of at least `snappy_max_compressed_length(input_length)`, even if the actual compressed result would be smaller.|Input/Output|
+
+**Return Value**
+
+Returns `snappy_status`:
+
+|Status|Value|Condition and Output State|
+|--|--|--|
+|SNAPPY_OK|0|Compression succeeded. The first `*compressed_length` bytes of `compressed` contain the compressed block, and `*compressed_length` is the actual output length. Empty input also produces a block containing a length header.|
+|SNAPPY_BUFFER_TOO_SMALL|2|The initial `*compressed_length` is less than `snappy_max_compressed_length(input_length)`. No compressed data is written, and `*compressed_length` remains unchanged; it is not updated to the required capacity.|
+|SNAPPY_INVALID_INPUT|1|Not returned by the current implementation of this function. Invalid pointers or unsupported input lengths must not be handled by relying on this status.|
+
+**Usage Notes**
+
+Call `snappy_max_compressed_length(input_length)` to obtain the required capacity, allocate the buffer and check allocation success, then initialize the length variable with that capacity. After success, use the returned actual length. Before each subsequent call using the buffer, reset the length variable to the available capacity.
+
 ### snappy_uncompress
+
+**Function Usage**
+
+Decompresses a raw Snappy block into a caller-provided output buffer. The function does not allocate or resize that buffer.
+
+**Function Syntax**
 
 ```c
 snappy_status snappy_uncompress(const char* compressed, size_t compressed_length,
                                 char* uncompressed, size_t* uncompressed_length);
 ```
 
+**Parameters**
+
+|Parameter|Type|Description|Value Range and Constraints|Input/Output|
+|--|--|--|--|--|
+|compressed|const char*|Start of the compressed block.|A valid non-null pointer with at least `compressed_length` readable bytes. Successful decompression requires a complete, valid raw Snappy block.|Input|
+|compressed_length|size_t|Actual length of the compressed block.|Must not exceed the readable input buffer. A valid block has a length greater than `0`, including a length header. A value of `0` returns `SNAPPY_INVALID_INPUT`; a compressed representation of empty original data is not a zero-byte block.|Input|
+|uncompressed|char*|Buffer receiving the original data.|A valid non-null writable pointer. The allocated capacity must be at least the supplied `*uncompressed_length`. Must not overlap the input buffer. For an original length of `0`, a valid placeholder buffer can be used.|Output|
+|uncompressed_length|size_t*|Before the call, the available output capacity; on success, the actual uncompressed length.|A valid non-null pointer to a readable and writable `size_t`. Success requires capacity at least equal to the original length declared in the block header. The original length is `0` to `2^32 - 1`, subject to `size_t` and available memory limits.|Input/Output|
+
+**Return Value**
+
+Returns `snappy_status`:
+
+|Status|Value|Condition and Output State|
+|--|--|--|
+|SNAPPY_OK|0|The block was decoded successfully and the decoded length matches the header. The first `*uncompressed_length` bytes of `uncompressed` contain the original data. `*uncompressed_length` is updated to the actual length, which may be `0`.|
+|SNAPPY_INVALID_INPUT|1|The length header cannot be parsed, or decoding the block fails, for example because of truncation, an invalid COPY offset, or a mismatch between the declared and decoded lengths. `*uncompressed_length` remains unchanged. If failure occurs during decoding, the output buffer may already contain partial data and must not be used as a successful result.|
+|SNAPPY_BUFFER_TOO_SMALL|2|The length header is valid, but the supplied output capacity is smaller than the declared original length. No decompressed data is written, and `*uncompressed_length` remains unchanged; it is not updated to the required capacity.|
+
+**Usage Notes**
+
+First call `snappy_uncompressed_length(compressed, compressed_length, &required_length)`, declared in `snappy-c.h`. If it returns `SNAPPY_OK`, check that the reported length meets the application's memory limits, allocate the output buffer, and initialize `*uncompressed_length` to its available capacity. For an original length of `0`, a valid placeholder buffer with a declared capacity of `0` can be used.
+
+`snappy_uncompressed_length` parses only the length header; success does not establish that the entire block is valid. Always check the return value of `snappy_uncompress`. The current implementation checks the header, then output capacity, then the compressed contents. Therefore, a block with a valid header, insufficient output capacity, and corrupt contents can return `SNAPPY_BUFFER_TOO_SMALL` before the content error is detected.
+
+Raw Snappy blocks do not include a checksum. Successful decoding alone does not establish that the data matches the expected original contents; applications requiring integrity verification must provide it separately.
+
 ### snappy_max_compressed_length
+
+**Function Usage**
+
+Calculates an upper bound on the compressed size for output buffer allocation. It does not compress data or return the actual compressed size.
+
+**Function Syntax**
 
 ```c
 size_t snappy_max_compressed_length(size_t source_length);
 ```
 
-Returns the maximum possible length of the compressed data for a given source data length.
+**Parameters**
+
+|Parameter|Type|Description|Value Range and Constraints|Input/Output|
+|--|--|--|--|--|
+|source_length|size_t|Length of the original data to be compressed.|For use with `snappy_compress`, `0` to `2^32 - 1`. The calculated bound must also fit in `size_t` without integer overflow.|Input|
+
+**Return Value**
+
+Returns a `size_t` capacity bound in bytes, not a `snappy_status`. The current implementation calculates `32 + source_length + source_length / 6`. The caller must ensure that this calculation does not overflow `size_t` before calling the function. This function does not allocate memory or provide a separate error status.
