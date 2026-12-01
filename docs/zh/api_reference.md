@@ -1,5 +1,7 @@
 # API参考
 
+本文档介绍Snappy已优化函数的API参考，涵盖Compress、Uncompress、CompressFromIOVec、RawUncompressToIOVec四个函数的定义、参数与返回值说明，以及对应的C接口，适用于需要使用Snappy进行数据压缩与解压缩的开发者。
+
 ## 函数说明
 
 Snappy已优化函数如[**表 1** Snappy已优化函数列表](#Snappy已优化函数列表)所示。
@@ -39,7 +41,7 @@ size_t Compress(const char* input, size_t input_length, std::string* compressed)
 
 返回压缩后数据的长度（字节数）。压缩后的数据会写入compressed指向的字符串中。
 
-> **说明：**
+>![note](./public_sys-resources/icon-note.gif) **说明：**
 > 压缩后的数据大小通常比原始数据小，但如果数据已经高度压缩或随机性强，压缩后可能会更大。Snappy设计目标是速度而非压缩率。
 
 **示例**
@@ -67,7 +69,7 @@ int main() {
 
 运行结果：
 
-```text
+```output
 Original size: 86 bytes
 Compressed size: 85 bytes
 Compression ratio: 98.84%
@@ -89,7 +91,7 @@ bool Uncompress(const char* compressed, size_t compressed_length, std::string* u
 
 |参数名|描述|取值范围|输入/输出|
 |--|--|--|--|
-|compressed|指向压缩数据的指针。|非空指针，指向有效的snappy压缩数据|输入|
+|compressed|指向压缩数据的指针。|非空指针，指向有效的Snappy压缩数据|输入|
 |compressed_length|压缩数据的长度。|大于0的整数|输入|
 |uncompressed|指向std::string对象的指针，用于存储解压后的原始数据。|非空指针，指向一个有效的std::string实例|输出|
 
@@ -98,7 +100,7 @@ bool Uncompress(const char* compressed, size_t compressed_length, std::string* u
 - 成功：返回true，解压成功，*uncompressed中包含原始数据
 - 失败：返回false（例如数据损坏、格式错误、长度不匹配或缓冲区不足）。此时uncompressed指向的字符串内容未定义（可能为空或部分数据，不建议依赖）。
 
-> **说明：**
+>![note](./public_sys-resources/icon-note.gif) **说明：**
 > 解压缩时需要确保压缩数据是完整的Snappy格式数据。如果数据损坏或格式错误，函数会返回false。
 
 **示例**
@@ -133,7 +135,7 @@ int main() {
 
 运行结果：
 
-```text
+```output
 Decompression successful!
 Original matches: Yes
 ```
@@ -215,3 +217,9 @@ size_t snappy_max_compressed_length(size_t source_length);
 ```
 
 返回给定源数据长度下，压缩后数据的最大可能长度。
+
+## 修订记录
+
+|文档版本|发布日期|修改说明|
+|--|--|--|
+|01|2026-06-30|第一次正式发布。|
