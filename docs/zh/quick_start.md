@@ -196,6 +196,7 @@ Snappy是动态链接库，编译产物在`build`文件夹下。
    mkdir -p build && cd build
    cmake .. -DCMAKE_BUILD_TYPE=Release
    make -j
+   cd ../../
    ```
 
 3. 对比性能。
