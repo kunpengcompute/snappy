@@ -1,16 +1,20 @@
 # 快速入门
 
+本文档介绍Snappy使能ARM64优化的方法，适用于需要在ARM64环境编译并使用高性能Snappy压缩库的开发者。
+
 ## 环境要求
 
-- 已验证的硬件配置：ARM64处理器（aarch64），支持NEON SIMD指令集
-
-- 已验证的OS：openEuler 24.03、openEuler 22.03、Debian 12
-
-- 已验证的编译器：GCC 10.3.1
+| 项目 | 版本要求 | 说明 |
+| ------ | ---------- | ------ |
+| 硬件配置 | ARM64处理器（aarch64） | 支持NEON SIMD指令集 |
+| 操作系统 | openEuler 24.03 / openEuler 22.03 / Debian 12 | Linux发行版 |
+| 编译器 | GCC 10.3.1版本及以上 | 支持C++11标准，ARM64需支持NEON |
+| CMake | 3.10版本及以上 | 构建工具 |
+| Git | 2.0版本及以上 | 版本控制 |
 
 ## 使能ARM64优化
 
-针对ARM64处理器，本仓库提供了性能优化补丁 `snappy-1.2.2-opt.patch`，可进一步提升压缩、解压缩性能。该补丁主要针对ARM64处理器进行了以下优化：
+针对ARM64处理器，本仓库提供了性能优化补丁`snappy-1.2.2-opt.patch`，可进一步提升压缩、解压缩性能。该补丁主要针对ARM64处理器进行了以下优化。
 
 - 哈希表大小优化，平衡压缩率和性能。
 - 快速匹配阶段额外插入哈希表，提升匹配效率。
@@ -87,7 +91,7 @@
 
 Snappy是动态链接库，编译产物在`build`文件夹下。
 
-1. 编译snappy优化版本。
+1. 编译优化版Snappy。
 
    ```bash
    mkdir -p build && cd build
@@ -112,7 +116,7 @@ Snappy是动态链接库，编译产物在`build`文件夹下。
 
    测试结果示例：
 
-   ```text
+   ```output
    Compressor name         Compress. Decompress. Compr. size  Ratio Filename
    snappy 2020-07-11         458 MB/s  1293 MB/s   123243361  58.14 silesia.tar
    ```
@@ -164,7 +168,7 @@ Snappy是动态链接库，编译产物在`build`文件夹下。
 
    运行结果：
 
-   ```text
+   ```output
    Original size: 97 bytes
    Compressed size: 82 bytes
    Compression ratio: 84.54%
@@ -173,7 +177,7 @@ Snappy是动态链接库，编译产物在`build`文件夹下。
 
 ## 验证优化效果
 
-可以使用lzbench工具对比原版和优化版本的性能。
+可以使用lzbench工具对比原版和优化版的性能。
 
 1. 编译原版Snappy。
 
@@ -188,10 +192,11 @@ Snappy是动态链接库，编译产物在`build`文件夹下。
 2. 编译优化版Snappy。
 
    ```bash
-   cd ../snappy
+   cd ../../snappy
    mkdir -p build && cd build
    cmake .. -DCMAKE_BUILD_TYPE=Release
    make -j
+   cd ../../
    ```
 
 3. 对比性能。
@@ -212,4 +217,10 @@ Snappy是动态链接库，编译产物在`build`文件夹下。
 
 ## 常见问题
 
-常见问题解答请参见《[安装指南](installation_guide.md#常见问题)》中的“常见问题”章节，包括确认优化版本、编译找不到snappy.h、运行时找不到libsnappy.so等问题的解决方法。
+常见问题解答请参见《安装指南》中的[常见问题](installation_guide.md#常见问题)章节，包括确认优化版本、编译找不到snappy.h、运行时找不到libsnappy.so等问题的解决方法。
+
+## 修订记录
+
+|文档版本|发布日期|修改说明|
+|--|--|--|
+|01|2026-06-30|第一次正式发布。|
