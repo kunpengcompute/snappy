@@ -31,40 +31,40 @@ cd snappy
 `master`分支仅包含文档和补丁文件，需先拉取Snappy原版源码，再应用补丁。
 
 ```bash
-# 1. 拉取Snappy原版源码（1.2.2分支）
-git clone https://github.com/google/snappy.git
+# 1. 拉取Snappy原版源码（1.2.2标签）
+git clone --branch 1.2.2 --single-branch https://github.com/google/snappy.git snappy
 cd snappy
-git checkout -b dev-1.2.2
 
 # 2. 获取优化补丁
-git clone https://gitcode.com/boostkit/snappy.git snappy-patch -b master
+git clone --branch master --single-branch https://gitcode.com/boostkit/snappy.git ../snappy-patch
 
 # 3. 应用补丁
-git apply snappy-patch/snappy-1.2.2-opt.patch
+git apply --check ../snappy-patch/snappy-1.2.2-opt.patch
+git apply ../snappy-patch/snappy-1.2.2-opt.patch
 ```
 
-> **说明：** `dev-1.2.2`分支已包含ARM64优化代码，推荐使用方式一。补丁文件 `snappy-1.2.2-opt.patch` 仅供参考对比。
+>![note](./public_sys-resources/icon-note.gif) **说明：**
+>`dev-1.2.2`分支已包含ARM64优化代码，推荐使用方式一。方式二须基于上游 `1.2.2`标签，检查成功后再应用补丁；不要对已优化的源码重复打补丁。
 
-无论使用哪种方式，如果获取代码时未使用`git clone --recursive`拉取依赖，则需要手动初始化子模块。
+如果启用 `SNAPPY_BUILD_TESTS` 或 `SNAPPY_BUILD_BENCHMARKS`，且未通过 `git clone --recursive`获取依赖，则需要初始化相应子模块。仅构建库且关闭这两个选项时无需执行此步骤，参见《[快速入门](quick_start.md)》。
 
 - 方法一：使用git子模块（推荐）
 
   ```bash
-  cd snappy
   git submodule update --init --recursive
   ```
 
 - 方法二：手动下载GoogleTest
 
   ```bash
-  cd snappy
   mkdir -p third_party/googletest
   cd third_party/googletest
   wget https://github.com/google/googletest/archive/refs/tags/v1.14.0.tar.gz
   tar -xzf v1.14.0.tar.gz --strip-components=1
   ```
 
-> **说明：** `dev-1.2.2`分支已包含ARM64优化代码，无需手动应用补丁。补丁文件 `snappy-1.2.2-opt.patch` 仅供参考对比。
+>![note](./public_sys-resources/icon-note.gif) **说明：**
+>`dev-1.2.2`分支已包含ARM64优化代码，无需手动应用补丁。方式二须基于上游 `1.2.2`标签，检查成功后再应用补丁；不要对已优化的源码重复打补丁。
 
 ### 安装步骤
 
@@ -82,7 +82,7 @@ git apply snappy-patch/snappy-1.2.2-opt.patch
    cd build
    ```
 
-   * 优化版配置（默认：共享库ON，测试OFF，基准OFF）
+   - 优化版配置（默认：共享库ON，测试OFF，基准OFF）
 
      ```bash
      cmake -DCMAKE_BUILD_TYPE=Release \
@@ -91,7 +91,7 @@ git apply snappy-patch/snappy-1.2.2-opt.patch
            ..
      ```
 
-   * 如果需要编译测试和基准（开发调试场景）
+   - 如果需要编译测试和基准（开发调试场景）
 
      ```bash
      cmake -DBUILD_SHARED_LIBS=ON \
@@ -131,7 +131,7 @@ git apply snappy-patch/snappy-1.2.2-opt.patch
 
    回显结果如下：
 
-   ```text
+   ```output
    total 20
    drwxr-xr-x.  4 user user  4096 Mar 20 12:19 .
    drwxr-xr-x. 33 user user  4096 Mar 20 16:39 ..
@@ -147,7 +147,7 @@ git apply snappy-patch/snappy-1.2.2-opt.patch
 
    回显结果如下：
 
-   ```text
+   ```output
    lrwxrwxrwx. 1 user user      22 Mar 20 12:19 /home/user/snappy-bin/lib/libsnappy.so -> libsnappy.so.1.2.2
    -rwxr-xr-x. 1 user user  265360 Mar 20 12:16 /home/user/snappy-bin/lib/libsnappy.so.1.2.2
    lrwxrwxrwx. 1 user user      22 Mar 20 12:19 /home/user/snappy-bin/lib/libsnappy.so.1 -> libsnappy.so.1.2.2
@@ -159,12 +159,12 @@ git apply snappy-patch/snappy-1.2.2-opt.patch
 
 | 选项 | 默认值 | 说明 |
 | ------ | -------- | ------ |
-| `-DBUILD_SHARED_LIBS` | ON | 是否构建共享库 |
-| `-DSNAPPY_BUILD_TESTS` | OFF | 是否编译测试 |
-| `-DSNAPPY_BUILD_BENCHMARKS` | OFF | 是否编译基准测试 |
-| `-DSNAPPY_FUZZING_BUILD` | OFF | 是否为模糊测试构建 |
-| `-DCMAKE_BUILD_TYPE` | Release | 构建类型（Release/Debug） |
-| `-DCMAKE_CXX_FLAGS` | - | 额外编译标志（推荐-O3） |
+| -DBUILD_SHARED_LIBS | ON | 是否构建共享库 |
+| -DSNAPPY_BUILD_TESTS | OFF | 是否编译测试 |
+| -DSNAPPY_BUILD_BENCHMARKS | OFF | 是否编译基准测试 |
+| -DSNAPPY_FUZZING_BUILD | OFF | 是否为模糊测试构建 |
+| -DCMAKE_BUILD_TYPE | Release | 构建类型（Release/Debug） |
+| -DCMAKE_CXX_FLAGS | - | 额外编译标志（推荐-O3） |
 
 **性能优化编译标志**
 
@@ -180,7 +180,8 @@ cmake -DCMAKE_CXX_FLAGS="-O3 -march=armv8-a+simd+crc -flto=thin" \
       ..
 ```
 
-> **说明：** `-march=armv8-a+simd+crc`确保NEON SIMD和CRC指令可用，是ARM64优化的关键依赖。
+>![note](./public_sys-resources/icon-note.gif) **说明：**
+>`-march=armv8-a+simd+crc`确保NEON SIMD和CRC指令可用，是ARM64优化的关键依赖。
 
 ## 运行测试
 
@@ -213,40 +214,46 @@ cmake -DCMAKE_CXX_FLAGS="-O3 -march=armv8-a+simd+crc -flto=thin" \
 
    测试结果示例：
 
-   ```text
+   ```output
    Compressor name         Compress. Decompress. Compr. size  Ratio Filename
    snappy 2020-07-11         458 MB/s  1293 MB/s   123243361  58.14 silesia.tar
    ```
 
 ## 常见问题
 
-### 问题一：如何确认获取的是优化版本？
+### 如何确认获取的是优化版本？
 
-**Q**：如何确认获取的是优化版本？
+**问题**
+如何确认获取的是优化版本？
 
-**A**：使用以下命令确认分支和关键优化内容。
+**回答**
+使用以下命令确认分支和关键优化内容。
 
 ```bash
 cd snappy
 git branch  # 应显示 * dev-1.2.2
-grep -n "SNAPPY_PREFETCH" snappy.cc  # 应有匹配结果，表示NEON优化已包含
+grep -n "SNAPPY_PREFETCH" snappy.cc  # 检查预取相关代码，不能单凭此项确认NEON优化
 ```
 
-### 问题二：编译时找不到snappy.h怎么办？
+### 编译时找不到snappy.h怎么办？
 
-**Q**：编译时找不到snappy.h怎么办？
+**问题**
+编译时找不到snappy.h怎么办？
 
-**A**: 确保头文件路径正确。
+**回答**
+确保头文件路径正确。
 
 ```bash
 g++ -I./ test.cpp -L./build -lsnappy -o test
 ```
 
-### 问题三：运行时找不到libsnappy.so怎么办？
+### 运行时找不到libsnappy.so怎么办？
 
-**Q**：运行时找不到libsnappy.so怎么办？
+**问题**
+运行时找不到libsnappy.so怎么办？
 
-**A**: 设置动态库路径。
+**回答**
+设置动态库路径。
 
 ```bash
 export LD_LIBRARY_PATH=${SNAPPY_INSTALL_DIR}/lib:$LD_LIBRARY_PATH
@@ -254,16 +261,24 @@ export LD_LIBRARY_PATH=${SNAPPY_INSTALL_DIR}/lib:$LD_LIBRARY_PATH
 ldconfig  # 如果已安装到系统
 ```
 
-### 问题四：ARM64平台编译报NEON相关错误怎么办？
+### ARM64平台编译报NEON相关错误怎么办？
 
-**Q**：ARM64平台编译报NEON相关错误怎么办？
+**问题**
+ARM64平台编译报NEON相关错误怎么办？
 
-**A**: 确认编译器支持NEON指令集。
+**回答**
+确认编译器支持NEON指令集。
 
 ```bash
 gcc -dM -E - < /dev/null | grep NEON
 ```
 
-应输出: `#define __ARM_NEON 1`。
+应输出:`#define __ARM_NEON 1`。
 
 如果输出为空，说明编译器或目标架构不支持NEON，需要使用支持NEON的ARM64工具链。
+
+## 修订记录
+
+|文档版本|发布日期|修改说明|
+|--|--|--|
+|01|2026-06-30|第一次正式发布。|
