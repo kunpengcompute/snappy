@@ -294,6 +294,40 @@ snappy_status snappy_uncompress(const char* compressed, size_t compressed_length
 
 Snappy原始压缩块不自带校验和。`SNAPPY_OK` 表示格式解码成功，应用若需要确认数据与期望原文一致，仍需在自己的协议或文件格式中校验。
 
+### snappy_uncompressed_length
+
+读取 Snappy 原始压缩块的长度头，获取解压后的长度；此函数不验证整个压缩块。
+
+```c
+snappy_status snappy_uncompressed_length(const char* compressed,
+                                         size_t compressed_length,
+                                         size_t* result);
+```
+
+|参数|说明|
+|--|--|
+|compressed|压缩块起始地址。|
+|compressed_length|压缩块长度，单位为字节。|
+|result|输出参数，成功时写入解压后的长度，单位为字节。|
+
+返回 `SNAPPY_OK` 表示长度头解析成功；无法解析时返回 `SNAPPY_INVALID_INPUT`。指针必须有效，输入缓冲区至少包含指定长度的可读数据。
+
+### snappy_validate_compressed_buffer
+
+检查 Snappy 原始压缩块是否有效，不输出解压数据。
+
+```c
+snappy_status snappy_validate_compressed_buffer(const char* compressed,
+                                                size_t compressed_length);
+```
+
+|参数|说明|
+|--|--|
+|compressed|压缩块起始地址。|
+|compressed_length|压缩块长度，单位为字节。|
+
+返回 `SNAPPY_OK` 表示压缩块可以解码；无效时返回 `SNAPPY_INVALID_INPUT`。指针必须有效，输入缓冲区至少包含指定长度的可读数据。原始压缩块没有校验和，验证成功不代表与预期原文一致。
+
 ### snappy_max_compressed_length
 
 **函数功能**

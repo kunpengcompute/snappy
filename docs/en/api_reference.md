@@ -290,6 +290,40 @@ First call `snappy_uncompressed_length(compressed, compressed_length, &required_
 
 Raw Snappy blocks do not include a checksum. Successful decoding alone does not establish that the data matches the expected original contents; applications requiring integrity verification must provide it separately.
 
+### snappy_uncompressed_length
+
+Reads the length header of a raw Snappy block to obtain its uncompressed length. This function does not validate the entire block.
+
+```c
+snappy_status snappy_uncompressed_length(const char* compressed,
+                                         size_t compressed_length,
+                                         size_t* result);
+```
+
+|Parameter|Description|
+|--|--|
+|compressed|Start of the compressed block.|
+|compressed_length|Length of the compressed block in bytes.|
+|result|Output parameter receiving the uncompressed length in bytes on success.|
+
+Returns `SNAPPY_OK` if the length header is parsed, or `SNAPPY_INVALID_INPUT` if it cannot be parsed. Pointers must be valid, and the input buffer must contain at least the specified number of readable bytes.
+
+### snappy_validate_compressed_buffer
+
+Checks whether a raw Snappy block is valid without returning the uncompressed data.
+
+```c
+snappy_status snappy_validate_compressed_buffer(const char* compressed,
+                                                size_t compressed_length);
+```
+
+|Parameter|Description|
+|--|--|
+|compressed|Start of the compressed block.|
+|compressed_length|Length of the compressed block in bytes.|
+
+Returns `SNAPPY_OK` if the block can be decoded, or `SNAPPY_INVALID_INPUT` if it is invalid. The pointer must be valid, and the input buffer must contain at least the specified number of readable bytes. Raw blocks have no checksum, so successful validation does not establish that the data matches the expected original.
+
 ### snappy_max_compressed_length
 
 **Function Usage**

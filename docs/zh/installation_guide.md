@@ -244,7 +244,7 @@ grep -n "SNAPPY_PREFETCH" snappy.cc  # 检查预取相关代码，不能单凭�
 确保头文件路径正确。
 
 ```bash
-g++ -I./ test.cpp -L./build -lsnappy -o test
+g++ -I./ -I./build test.cpp -L./build -lsnappy -o test
 ```
 
 ### 运行时找不到libsnappy.so怎么办？
