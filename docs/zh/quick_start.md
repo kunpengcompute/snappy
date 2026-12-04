@@ -98,8 +98,6 @@
 
 lzbench是独立的开源压缩测试工具，来源为 [inikep/lzbench](https://github.com/inikep/lzbench)，获取与构建方法见其 [构建说明](https://github.com/inikep/lzbench/blob/master/BUILD.md)。本文测速需要链接外部Snappy动态库的lzbench；默认构建可能使用自带的Snappy，不能仅靠设置 `LD_LIBRARY_PATH`替换。
 
-> 若使用Google Snappy 1.2.2原版，需将 `CMakeLists.txt`中的 `BUILD_SHARED_LIBS`由 `OFF`改为 `ON`；仅构建库时，将 `SNAPPY_BUILD_TESTS`和 `SNAPPY_BUILD_BENCHMARKS`由 `ON`改为 `OFF`。当前优化补丁已包含这些设置，也可用同名CMake `-D`参数覆盖默认值。
-
 1. 编译优化版Snappy。
 
    ```bash
@@ -109,24 +107,40 @@ lzbench是独立的开源压缩测试工具，来源为 [inikep/lzbench](https:/
    cd ..
    ```
 
-2. 使用lzbench进行性能测试。
+2. 获取并构建 lzbench。将 [lzbench](https://github.com/inikep/lzbench) 源码放在与 `snappy` 同级的 `lzbench` 目录。默认构建使用自带的 Snappy；要链接外部动态库，先修改 `lzbench/mk/snappy.mk`：
+
+   将 `SNAPPY_OBJS := $(addprefix lz/snappy/, snappy-sinksource.o snappy-stubs-internal.o snappy.o)` 改成 `SNAPPY_OBJS :=`，并在文件末尾加入：
+
+   ```makefile
+   LDFLAGS += -L../snappy/build -lsnappy
+   ```
+
+   其中 `../snappy/build` 是优化版动态库目录。然后构建：
+
+   ```bash
+   cd ../lzbench  # 进入 lzbench 目录
+   make -j
+   test -x ./lzbench && echo 'lzbench is ready'
+   ```
+
+3. 使用lzbench进行性能测试。
 
    1. 设置动态库路径。
 
       ```bash
-      export LD_LIBRARY_PATH=./build:$LD_LIBRARY_PATH
+      export LD_LIBRARY_PATH=../snappy/build:$LD_LIBRARY_PATH
       ```
 
-   2. 确认lzbench加载的是当前 `build`目录下的 `libsnappy.so.1`；若没有该依赖或路径不符，先修正lzbench链接配置。
+   2. 确认lzbench加载的是 `../snappy/build` 目录下的 `libsnappy.so.1`；若没有该依赖或路径不符，先修正lzbench链接配置。
 
       ```bash
-      ldd "$(command -v lzbench)" | grep snappy
+      ldd ./lzbench | grep snappy
       ```
 
-   3. 运行测试（4KB块大小，压缩和解压各至少20秒；语料 `silesia.tar`需另行准备，工具参数以 `lzbench -h`为准）。
+   3. 运行测试（4KB块大小，压缩和解压各至少20秒；语料 `silesia.tar`需另行准备并放在 `snappy` 的父目录，工具参数以 `lzbench -h`为准）。
 
       ```bash
-      lzbench -esnappy -b4 -t20u20 silesia.tar
+      ./lzbench -esnappy -b4 -t20u20 ../silesia.tar
       ```
 
    测试结果示例：
@@ -192,11 +206,21 @@ lzbench是独立的开源压缩测试工具，来源为 [inikep/lzbench](https:/
 
 ## 验证优化效果
 
-可以使用lzbench工具对比原版和优化版本的性能。以下命令从优化版 `snappy` 源码所在的父目录执行；`silesia.tar` 放在优化版的 `build` 目录。每次测试前确认 `ldd` 输出指向对应动态库。
+可以使用 lzbench 对比原版和优化版的性能。先准备好优化版 Snappy、lzbench 和测试数据集，目录关系如下；以下步骤从父目录开始，按顺序执行。
+
+```text
+父目录/
+├── snappy-original/        # Google Snappy 原版，步骤 1 下载
+│   └── build/              # 原版构建目录及动态库
+├── snappy/                 # 优化版
+│   └── build/              # 优化版构建目录及动态库
+├── lzbench/                # lzbench 源码及可执行文件
+└── silesia.tar             # 测试数据集，需提前准备
+```
 
 1. 编译原版Snappy。
 
-   原版构建前，在 `CMakeLists.txt` 中将 `BUILD_SHARED_LIBS` 设置为 `ON`。
+   > ![note](./public_sys-resources/icon-note.gif) **说明：** 若使用 Google Snappy 1.2.2 原版，需将 `CMakeLists.txt`中的 `BUILD_SHARED_LIBS`由 `OFF`改为 `ON`；仅构建库时，将 `SNAPPY_BUILD_TESTS`和 `SNAPPY_BUILD_BENCHMARKS`由 `ON`改为 `OFF`。当前优化补丁已包含这些设置，也可用同名CMake `-D`参数覆盖默认值。
 
    ```bash
    git clone --branch 1.2.2 --single-branch https://github.com/google/snappy.git snappy-original
@@ -209,28 +233,38 @@ lzbench是独立的开源压缩测试工具，来源为 [inikep/lzbench](https:/
 2. 编译优化版Snappy。
 
    ```bash
-   cd ../../snappy
+   cd ../../snappy  # 进入优化版 Snappy 源码目录
    mkdir -p build && cd build
    cmake .. -DCMAKE_BUILD_TYPE=Release
    make -j
    ```
 
-3. 对比性能。
+3. 构建 lzbench 并对比性能。
+
+   按前文“获取并构建 lzbench”的方法先配置外部动态库链接。进入 lzbench 目录并构建：
+
+   ```bash
+   cd ../../lzbench
+   make -j
+   test -x ./lzbench && echo 'lzbench is ready'
+   ```
+
+   以下测试在 `lzbench` 目录下执行。每次运行前确认 `ldd` 输出指向对应动态库。
 
    - 测试原版
 
      ```bash
-     export LD_LIBRARY_PATH=../../snappy-original/build:$LD_LIBRARY_PATH
-     ldd "$(command -v lzbench)" | grep snappy
-     lzbench -esnappy -b4 -t3u3 silesia.tar
+     export LD_LIBRARY_PATH=../snappy-original/build:$LD_LIBRARY_PATH
+     ldd ./lzbench | grep snappy
+     ./lzbench -esnappy -b4 -t20u20 ../silesia.tar
      ```
 
    - 测试优化版
 
      ```bash
-     export LD_LIBRARY_PATH=.:$LD_LIBRARY_PATH
-     ldd "$(command -v lzbench)" | grep snappy
-     lzbench -esnappy -b4 -t3u3 silesia.tar
+     export LD_LIBRARY_PATH=../snappy/build:$LD_LIBRARY_PATH
+     ldd ./lzbench | grep snappy
+     ./lzbench -esnappy -b4 -t20u20 ../silesia.tar
      ```
 
 ## 常见问题

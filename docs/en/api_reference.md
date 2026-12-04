@@ -198,6 +198,12 @@ These interfaces operate on raw Snappy compressed blocks, not framed streams or 
 
 ### snappy_status
 
+**Type Description**
+
+Represents the result of a C interface operation.
+
+**Type Definition**
+
 ```c
 typedef enum {
     SNAPPY_OK = 0,
@@ -205,6 +211,8 @@ typedef enum {
     SNAPPY_BUFFER_TOO_SMALL = 2
 } snappy_status;
 ```
+
+**Values**
 
 |Status|Value|Meaning|
 |--|--|--|
@@ -292,7 +300,11 @@ Raw Snappy blocks do not include a checksum. Successful decoding alone does not 
 
 ### snappy_uncompressed_length
 
-Reads the length header of a raw Snappy block to obtain its uncompressed length. This function does not validate the entire block.
+**Function Usage**
+
+Reads the length header of a raw Snappy block to obtain its uncompressed length. It does not validate the entire block.
+
+**Function Syntax**
 
 ```c
 snappy_status snappy_uncompressed_length(const char* compressed,
@@ -300,29 +312,51 @@ snappy_status snappy_uncompressed_length(const char* compressed,
                                          size_t* result);
 ```
 
-|Parameter|Description|
-|--|--|
-|compressed|Start of the compressed block.|
-|compressed_length|Length of the compressed block in bytes.|
-|result|Output parameter receiving the uncompressed length in bytes on success.|
+**Parameters**
 
-Returns `SNAPPY_OK` if the length header is parsed, or `SNAPPY_INVALID_INPUT` if it cannot be parsed. Pointers must be valid, and the input buffer must contain at least the specified number of readable bytes.
+|Parameter|Type|Description|Value Range and Constraints|Input/Output|
+|--|--|--|--|--|
+|compressed|const char*|Start of the compressed block.|A valid non-null pointer with at least `compressed_length` readable bytes.|Input|
+|compressed_length|size_t|Compressed block length in bytes.|Must not exceed the readable input buffer; `0` provides no length header to parse.|Input|
+|result|size_t*|Receives the uncompressed length in bytes on success.|A valid non-null writable pointer. The reported length is `0` to `2^32 - 1`, subject to the range of `size_t`.|Output|
+
+**Return Value**
+
+|Status|Value|Meaning|
+|--|--|--|
+|SNAPPY_OK|0|The length header was parsed; `*result` contains the declared uncompressed length. This does not validate the entire block.|
+|SNAPPY_INVALID_INPUT|1|The length header cannot be parsed.|
+
+Invalid pointers or lengths beyond the actual buffer are caller errors; do not rely on `SNAPPY_INVALID_INPUT` for these cases.
 
 ### snappy_validate_compressed_buffer
 
-Checks whether a raw Snappy block is valid without returning the uncompressed data.
+**Function Usage**
+
+Checks whether a raw Snappy block is valid without returning uncompressed data.
+
+**Function Syntax**
 
 ```c
 snappy_status snappy_validate_compressed_buffer(const char* compressed,
                                                 size_t compressed_length);
 ```
 
-|Parameter|Description|
-|--|--|
-|compressed|Start of the compressed block.|
-|compressed_length|Length of the compressed block in bytes.|
+**Parameters**
 
-Returns `SNAPPY_OK` if the block can be decoded, or `SNAPPY_INVALID_INPUT` if it is invalid. The pointer must be valid, and the input buffer must contain at least the specified number of readable bytes. Raw blocks have no checksum, so successful validation does not establish that the data matches the expected original.
+|Parameter|Type|Description|Value Range and Constraints|Input/Output|
+|--|--|--|--|--|
+|compressed|const char*|Start of the compressed block.|A valid non-null pointer with at least `compressed_length` readable bytes.|Input|
+|compressed_length|size_t|Compressed block length in bytes.|Must not exceed the readable input buffer; `0` is not a valid compressed block.|Input|
+
+**Return Value**
+
+|Status|Value|Meaning|
+|--|--|--|
+|SNAPPY_OK|0|The block can be decoded.|
+|SNAPPY_INVALID_INPUT|1|The block is invalid or incomplete.|
+
+Invalid pointers or lengths beyond the actual buffer are caller errors; do not rely on `SNAPPY_INVALID_INPUT` for these cases. Raw blocks have no checksum, so successful validation does not establish that the data matches the expected original.
 
 ### snappy_max_compressed_length
 

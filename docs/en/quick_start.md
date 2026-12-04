@@ -66,8 +66,6 @@ The following builds Snappy as a shared library in `build`. Run the commands fro
 
 lzbench is a separate open-source compression benchmark from [inikep/lzbench](https://github.com/inikep/lzbench). See its [build instructions](https://github.com/inikep/lzbench/blob/master/BUILD.md) for obtaining and building it. This workflow requires lzbench linked to an external shared Snappy library; a default build may use bundled Snappy, which cannot be replaced merely by setting `LD_LIBRARY_PATH`.
 
-> For original Google Snappy 1.2.2, change `BUILD_SHARED_LIBS` in `CMakeLists.txt` from `OFF` to `ON`. To build only the library, also change `SNAPPY_BUILD_TESTS` and `SNAPPY_BUILD_BENCHMARKS` from `ON` to `OFF`. The current optimization patch already includes these settings; equivalent CMake `-D` options can override the defaults.
-
 1. Compile the optimized Snappy version.
 
    ```bash
@@ -77,24 +75,40 @@ lzbench is a separate open-source compression benchmark from [inikep/lzbench](ht
    cd ..
    ```
 
-2. Perform benchmarking using lzbench.
+2. Obtain and build lzbench. Place the [lzbench](https://github.com/inikep/lzbench) source in an `lzbench` directory alongside `snappy`. The default build uses bundled Snappy; to link the external shared library, first edit `lzbench/mk/snappy.mk`:
+
+   Replace `SNAPPY_OBJS := $(addprefix lz/snappy/, snappy-sinksource.o snappy-stubs-internal.o snappy.o)` with `SNAPPY_OBJS :=`, and add this line at the end:
+
+   ```makefile
+   LDFLAGS += -L../snappy/build -lsnappy
+   ```
+
+   Here `../snappy/build` is the optimized shared library directory. Then build:
+
+   ```bash
+   cd ../lzbench  # Enter the lzbench directory
+   make -j
+   test -x ./lzbench && echo 'lzbench is ready'
+   ```
+
+3. Perform benchmarking using lzbench.
 
    1. Set the dynamic library path.
 
       ```bash
-      export LD_LIBRARY_PATH=./build:$LD_LIBRARY_PATH
+      export LD_LIBRARY_PATH=../snappy/build:$LD_LIBRARY_PATH
       ```
 
-   2. Confirm that lzbench resolves `libsnappy.so.1` to the current `build` directory. If the dependency is absent or points elsewhere, fix the lzbench linking configuration first.
+   2. Confirm that lzbench resolves `libsnappy.so.1` to the `../snappy/build` directory. If the dependency is absent or points elsewhere, fix the lzbench linking configuration first.
 
       ```bash
-      ldd "$(command -v lzbench)" | grep snappy
+      ldd ./lzbench | grep snappy
       ```
 
-   3. Run the benchmark (4 KB blocks, at least 20 seconds each for compression and decompression). Prepare `silesia.tar` separately and check the supported options with `lzbench -h`.
+   3. Run the benchmark (4 KB blocks, at least 20 seconds each for compression and decompression). Prepare `silesia.tar` in the parent directory of `snappy` and check the supported options with `lzbench -h`.
 
       ```bash
-      lzbench -esnappy -b4 -t20u20 silesia.tar
+      ./lzbench -esnappy -b4 -t20u20 ../silesia.tar
       ```
 
    Test result example:
@@ -160,11 +174,21 @@ This section provides basic implementation examples for compression and decompre
 
 ## Verifying Optimization Effects
 
-You can use the lzbench tool to compare the performance between the original and the optimized versions. Run these commands from the parent directory of the optimized `snappy` source, with `silesia.tar` in its `build` directory. Before each test, check that `ldd` points to the corresponding library.
+Use lzbench to compare the original and optimized versions. Prepare the optimized Snappy source, lzbench, and dataset as shown below; start in the parent directory and follow the steps in order.
+
+```text
+parent directory/
+├── snappy-original/        # Original Google Snappy, cloned in step 1
+│   └── build/              # Original build directory and shared library
+├── snappy/                 # Optimized version
+│   └── build/              # Optimized build directory and shared library
+├── lzbench/                # lzbench source and executable
+└── silesia.tar             # Dataset, prepared separately
+```
 
 1. Compile the original Snappy.
 
-   Before building the original, set `BUILD_SHARED_LIBS` to `ON` in `CMakeLists.txt`.
+   > ![note](./public_sys-resources/icon-note.gif) **NOTE:** For original Google Snappy 1.2.2, change `BUILD_SHARED_LIBS` in `CMakeLists.txt` from `OFF` to `ON`. To build only the library, also change `SNAPPY_BUILD_TESTS` and `SNAPPY_BUILD_BENCHMARKS` from `ON` to `OFF`. The current optimization patch already includes these settings; equivalent CMake `-D` options can override the defaults.
 
    ```bash
    git clone --branch 1.2.2 --single-branch https://github.com/google/snappy.git snappy-original
@@ -177,28 +201,38 @@ You can use the lzbench tool to compare the performance between the original and
 2. Compile the optimized Snappy.
 
    ```bash
-   cd ../../snappy
+   cd ../../snappy  # Enter the optimized Snappy source directory
    mkdir -p build && cd build
    cmake .. -DCMAKE_BUILD_TYPE=Release
    make -j
    ```
 
-3. Compare the performance.
+3. Build lzbench and compare performance.
+
+   First configure the external shared library linkage as described in “Obtain and build lzbench” above. Enter the lzbench directory and build:
+
+   ```bash
+   cd ../../lzbench
+   make -j
+   test -x ./lzbench && echo 'lzbench is ready'
+   ```
+
+   Run the following tests from the `lzbench` directory. Before each run, check that `ldd` points to the corresponding shared library.
 
    - Benchmark the original version.
 
      ```bash
-     export LD_LIBRARY_PATH=../../snappy-original/build:$LD_LIBRARY_PATH
-     ldd "$(command -v lzbench)" | grep snappy
-     lzbench -esnappy -b4 -t3u3 silesia.tar
+     export LD_LIBRARY_PATH=../snappy-original/build:$LD_LIBRARY_PATH
+     ldd ./lzbench | grep snappy
+     ./lzbench -esnappy -b4 -t20u20 ../silesia.tar
      ```
 
    - Benchmark the optimized version.
 
      ```bash
-     export LD_LIBRARY_PATH=.:$LD_LIBRARY_PATH
-     ldd "$(command -v lzbench)" | grep snappy
-     lzbench -esnappy -b4 -t3u3 silesia.tar
+     export LD_LIBRARY_PATH=../snappy/build:$LD_LIBRARY_PATH
+     ldd ./lzbench | grep snappy
+     ./lzbench -esnappy -b4 -t20u20 ../silesia.tar
      ```
 
 ## FAQs
