@@ -105,7 +105,7 @@ lzbench is a separate open-source compression benchmark from [inikep/lzbench](ht
       ldd ./lzbench | grep snappy
       ```
 
-   3. Run the benchmark (4 KB blocks, at least 20 seconds each for compression and decompression). Prepare `silesia.tar` in the parent directory of `snappy` and check the supported options with `lzbench -h`.
+   3. Run the benchmark (4 KB blocks, at least 20 seconds each for compression and decompression). Download the [Silesia corpus](https://sun.aei.polsl.pl/~sdeor/index.php?page=silesia), extract its files and pack them into `silesia.tar` in the parent directory of `snappy`. Check supported options with `lzbench -h`.
 
       ```bash
       ./lzbench -esnappy -b4 -t20u20 ../silesia.tar

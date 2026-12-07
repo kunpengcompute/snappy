@@ -137,7 +137,7 @@ lzbench是独立的开源压缩测试工具，来源为 [inikep/lzbench](https:/
       ldd ./lzbench | grep snappy
       ```
 
-   3. 运行测试（4KB块大小，压缩和解压各至少20秒；语料 `silesia.tar`需另行准备并放在 `snappy` 的父目录，工具参数以 `lzbench -h`为准）。
+   3. 运行测试（4 KB 块大小，压缩和解压各至少 20 秒）。[Silesia 数据集](https://sun.aei.polsl.pl/~sdeor/index.php?page=silesia) 需另行下载，将各文件解压并打包为 `silesia.tar`，放在 `snappy` 的父目录；工具参数以 `lzbench -h` 为准。
 
       ```bash
       ./lzbench -esnappy -b4 -t20u20 ../silesia.tar
