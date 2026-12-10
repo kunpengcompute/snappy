@@ -206,7 +206,7 @@ If tests are enabled during compilation (`-DSNAPPY_BUILD_TESTS=ON`), they can be
 ```bash
 cd snappy
 git branch  # Should display * dev-1.2.2
-grep -n "SNAPPY_PREFETCH" snappy.cc  # Should return matching lines, indicating that NEON optimizations are included.
+grep -n "SNAPPY_PREFETCH" snappy.cc  # Checks for prefetch-related code; this alone does not confirm NEON optimizations.
 ```
 
 ### Q2: What should I do if `snappy.h` cannot be found during compilation?
@@ -216,7 +216,7 @@ grep -n "SNAPPY_PREFETCH" snappy.cc  # Should return matching lines, indicating 
 **A**: Verify that the header file path is specified correctly.
 
 ```bash
-g++ -I./ test.cpp -L./build -lsnappy -o test
+g++ -I./ -I./build test.cpp -L./build -lsnappy -o test
 ```
 
 ### Q3: What should I do if `libsnappy.so` cannot be found at runtime?

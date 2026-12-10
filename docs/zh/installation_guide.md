@@ -31,34 +31,32 @@ cd snappy
 `master`分支仅包含文档和补丁文件，需先拉取Snappy原版源码，再应用补丁。
 
 ```bash
-# 1. 拉取Snappy原版源码（1.2.2分支）
-git clone https://github.com/google/snappy.git
+# 1. 拉取Snappy原版源码（1.2.2标签）
+git clone --branch 1.2.2 --single-branch https://github.com/google/snappy.git snappy
 cd snappy
-git checkout -b dev-1.2.2
 
 # 2. 获取优化补丁
-git clone https://gitcode.com/boostkit/snappy.git snappy-patch -b master
+git clone --branch master --single-branch https://gitcode.com/boostkit/snappy.git ../snappy-patch
 
 # 3. 应用补丁
-git apply snappy-patch/snappy-1.2.2-opt.patch
+git apply --check ../snappy-patch/snappy-1.2.2-opt.patch
+git apply ../snappy-patch/snappy-1.2.2-opt.patch
 ```
 
 >![note](./public_sys-resources/icon-note.gif) **说明：**
->`dev-1.2.2`分支已包含ARM64优化代码，推荐使用方式一。补丁文件`snappy-1.2.2-opt.patch`仅供参考对比。
+>`dev-1.2.2`分支已包含ARM64优化代码，推荐使用方式一。方式二须基于上游 `1.2.2`标签，检查成功后再应用补丁；不要对已优化的源码重复打补丁。
 
-无论使用哪种方式，如果获取代码时未使用`git clone --recursive`拉取依赖，则需要手动初始化子模块。
+如果启用 `SNAPPY_BUILD_TESTS` 或 `SNAPPY_BUILD_BENCHMARKS`，且未通过 `git clone --recursive`获取依赖，则需要初始化相应子模块。仅构建库且关闭这两个选项时无需执行此步骤，参见《[快速入门](quick_start.md)》。
 
 - 方法一：使用git子模块（推荐）
 
   ```bash
-  cd snappy
   git submodule update --init --recursive
   ```
 
 - 方法二：手动下载GoogleTest
 
   ```bash
-  cd snappy
   mkdir -p third_party/googletest
   cd third_party/googletest
   wget https://github.com/google/googletest/archive/refs/tags/v1.14.0.tar.gz
@@ -66,7 +64,7 @@ git apply snappy-patch/snappy-1.2.2-opt.patch
   ```
 
 >![note](./public_sys-resources/icon-note.gif) **说明：**
->`dev-1.2.2`分支已包含ARM64优化代码，无需手动应用补丁。补丁文件 `snappy-1.2.2-opt.patch` 仅供参考对比。
+>`dev-1.2.2`分支已包含ARM64优化代码，无需手动应用补丁。方式二须基于上游 `1.2.2`标签，检查成功后再应用补丁；不要对已优化的源码重复打补丁。
 
 ### 安装步骤
 
@@ -234,7 +232,7 @@ cmake -DCMAKE_CXX_FLAGS="-O3 -march=armv8-a+simd+crc -flto=thin" \
 ```bash
 cd snappy
 git branch  # 应显示 * dev-1.2.2
-grep -n "SNAPPY_PREFETCH" snappy.cc  # 应有匹配结果，表示NEON优化已包含
+grep -n "SNAPPY_PREFETCH" snappy.cc  # 检查预取相关代码，不能单凭此项确认NEON优化
 ```
 
 ### 编译时找不到snappy.h怎么办？
@@ -246,7 +244,7 @@ grep -n "SNAPPY_PREFETCH" snappy.cc  # 应有匹配结果，表示NEON优化已�
 确保头文件路径正确。
 
 ```bash
-g++ -I./ test.cpp -L./build -lsnappy -o test
+g++ -I./ -I./build test.cpp -L./build -lsnappy -o test
 ```
 
 ### 运行时找不到libsnappy.so怎么办？
